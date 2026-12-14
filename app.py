@@ -158,6 +158,21 @@ if page == "Loan Default Prediction":
 
         try:
             probability = model.predict_proba(input_data)[0][1]
+            
+# Probability diagnostics
+
+base_probability = shap_model.predict_proba(input_data)[0][1]
+calibrated_probability = model.predict_proba(input_data)[0][1]
+
+st.write("BASE CATBOOST PROBABILITY:",
+         f"{base_probability:.8f}")
+
+st.write("CALIBRATED PROBABILITY:",
+         f"{calibrated_probability:.8f}")
+
+st.write("CLASSIFICATION THRESHOLD:",
+         f"{cb_optimal_threshold:.8f}")
+
             prediction = int(probability >= THRESHOLD)
 
             st.divider()
@@ -167,9 +182,9 @@ if page == "Loan Default Prediction":
 
             with col1:
                 st.metric(
-                    "Predicted Default Probability",
-                    f"{probability:.2%}"
-                )
+    "Predicted Default Probability",
+    f"{calibrated_probability:.4%}"
+)
 
             with col2:
                 st.metric(
@@ -192,36 +207,7 @@ if page == "Loan Default Prediction":
             st.subheader("Borrower Information")
             st.dataframe(input_data, use_container_width=True)
 
-            # SHAP EXPLANATION
-            st.subheader("Model Explanation")
-
-            try:
-                explainer = shap.TreeExplainer(model)
-                shap_values = explainer.shap_values(input_data)
-
-                if isinstance(shap_values, list):
-                    shap_values = shap_values[1]
-
-                fig, ax = plt.subplots(figsize=(9, 4))
-
-                shap.summary_plot(
-                    shap_values,
-                    input_data,
-                    plot_type="bar",
-                    show=False
-                )
-
-                st.pyplot(plt.gcf())
-                plt.close()
-
-            except Exception as shap_error:
-                st.warning(
-                    f"SHAP explanation unavailable: {shap_error}"
-                )
-
-        except Exception as error:
-            st.error(f"Prediction error: {error}")
-
+            
 # -----------------------------------
 # MODEL INFORMATION
 # -----------------------------------
