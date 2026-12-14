@@ -17,11 +17,27 @@ st.set_page_config(
 # -----------------------------------
 # LOAD MODEL
 # -----------------------------------
+
+from catboost import CatBoostClassifier, Pool
+
 @st.cache_resource
 def load_model():
-    return joblib.load("catboost_calibrated.joblib")
+    calibrated_model = joblib.load("catboost_calibrated.joblib")
 
-model = load_model()
+    base_model = CatBoostClassifier()
+    base_model.load_model("catboost_model.cbm")
+
+    return calibrated_model, base_model
+
+model, shap_model = load_model()
+
+categorical_features = [
+    "initial_rating",
+    "sector",
+    "loan_type",
+    "collateral"
+]
+
 
 THRESHOLD = 0.3261
 
@@ -277,3 +293,61 @@ elif page == "About Project":
 
 st.sidebar.divider()
 st.sidebar.caption("Fullerton Risk Analytics | Academic Project")
+
+# -----------------------------------
+# SHAP EXPLANATION
+# -----------------------------------
+
+st.subheader("Why did the model make this prediction?")
+
+try:
+    # Prepare CatBoost input
+    shap_input = input_data.copy()
+
+    for col in categorical_features:
+        shap_input[col] = shap_input[col].astype(str)
+
+    # Create CatBoost Pool
+    shap_pool = Pool(
+        data=shap_input,
+        cat_features=categorical_features
+    )
+
+    # Calculate SHAP contributions
+    shap_matrix = shap_model.get_feature_importance(
+        data=shap_pool,
+        type="ShapValues"
+    )
+
+    # Extract feature contributions
+    shap_row = shap_matrix[0, :-1]
+    base_value = shap_matrix[0, -1]
+
+    # Create SHAP explanation
+    explanation = shap.Explanation(
+        values=shap_row,
+        base_values=base_value,
+        data=shap_input.iloc[0].values,
+        feature_names=shap_input.columns.tolist()
+    )
+
+    # Display waterfall plot
+    fig, ax = plt.subplots(figsize=(10, 6))
+
+    shap.plots.waterfall(
+        explanation,
+        max_display=11,
+        show=False
+    )
+
+    st.pyplot(plt.gcf(), clear_figure=True)
+    plt.close("all")
+
+    st.caption(
+        "SHAP values explain the underlying CatBoost model output. "
+        "They are not direct percentage-point changes in the "
+        "calibrated default probability."
+    )
+
+except Exception as e:
+    st.error(f"SHAP explanation error: {str(e)}")
